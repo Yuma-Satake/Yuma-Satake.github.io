@@ -154,6 +154,40 @@ def json_ld(data: dict) -> str:
     return f'<script type="application/ld+json">\n{body}\n</script>'
 
 
+def render_document(head: str, body: str, body_class: str | None = None) -> str:
+    body_attr = f' class="{body_class}"' if body_class else ""
+    return f"""<!DOCTYPE html>
+<html lang="ja">
+<head>
+{HEAD_COMMON}
+{head}
+</head>
+<body{body_attr}>
+
+{body}
+
+</body>
+</html>
+"""
+
+
+def render_sidebar_page(profile: dict, head: str, main: str, link_avatar: bool = True) -> str:
+    body = f"""<div class="layout">
+
+{render_nav(profile, link_avatar)}
+
+<main>
+
+{main}
+
+{FOOTER}
+
+</main>
+
+</div>"""
+    return render_document(head, body)
+
+
 def render_nav(profile: dict, link_avatar: bool) -> str:
     avatar = f'<img src="/profile.jpg" alt="{esc(profile["name"])}" class="avatar">'
     if link_avatar:
@@ -248,25 +282,12 @@ def render_top(profile: dict) -> str:
         "sameAs": profile["same_as"],
     }
     about = "<br/>\n".join(esc(line) for line in profile["about"])
-    return f"""<!DOCTYPE html>
-<html lang="ja">
-<head>
-{HEAD_COMMON}
-<title>{esc(title)}</title>
+    head = f"""<title>{esc(title)}</title>
 <meta name="description" content="{esc(f"{title} | {description}")}">
 <link rel="canonical" href="{esc(url)}">
 {og_tags(title, description, url, f"{SITE_URL}/{OG_IMAGE_NAME}", "profile")}
-{json_ld(person)}
-</head>
-<body>
-
-<div class="layout">
-
-{render_nav(profile, link_avatar=False)}
-
-<main>
-
-<section id="about">
+{json_ld(person)}"""
+    main = f"""<section id="about">
 <h2>About</h2>
 <p>
 {about}
@@ -296,67 +317,54 @@ def render_top(profile: dict) -> str:
 <section id="contact">
 <h2>連絡先</h2>
 {render_contact(profile["contact"])}
-</section>
+</section>"""
+    return render_sidebar_page(profile, head, main, link_avatar=False)
 
-{FOOTER}
 
-</main>
+def render_list_page(profile: dict, section: str, title: str, description: str, cards: list[dict], empty_text: str) -> str:
+    """スライド・ブログなどの一覧ページ
 
-</div>
-
-</body>
-</html>
-"""
+    cardsの各要素はhref・image・title・meta（HTML）を持ち、new_tabがtrueなら別タブで開く
+    """
+    url = f"{SITE_URL}/{section}/"
+    if cards:
+        items = "\n".join(
+            f"""<li class="card">
+<a href="{esc(c["href"])}"{' target="_blank" rel="noopener"' if c.get("new_tab") else ""}>
+<img src="{esc(c["image"])}" alt="" loading="lazy" width="{OG_SIZE[0]}">
+<span class="card-title">{esc(c["title"])}</span>
+</a>
+<p class="card-meta">{c["meta"]}</p>
+</li>"""
+            for c in cards
+        )
+        body = f'<ul class="card-list">\n{items}\n</ul>'
+    else:
+        body = f"<p>{esc(empty_text)}</p>"
+    heading = section.capitalize()
+    head = f"""<title>{esc(heading)} | Yuma Satake</title>
+<meta name="description" content="{esc(description)}">
+<link rel="canonical" href="{esc(url)}">
+{og_tags(title, description, url, f"{url}{OG_IMAGE_NAME}", "website")}"""
+    main = f"""<section id="{esc(section)}">
+<h2>{esc(heading)}</h2>
+{body}
+</section>"""
+    return render_sidebar_page(profile, head, main)
 
 
 def render_slide_list(profile: dict, slides: list[dict]) -> str:
-    title = "Slides | Yuma Satake"
-    url = f"{SITE_URL}/slides/"
-    if slides:
-        cards = "\n".join(
-            f"""<li class="slide-card">
-<a href="{esc(s["slug"])}/" target="_blank" rel="noopener">
-<img src="{esc(s["slug"])}/{THUMB_NAME}" alt="" loading="lazy" width="{THUMB_WIDTH}">
-<span class="slide-card-title">{esc(s["title"])}</span>
-</a>
-<p class="slide-card-meta">{esc(s["event"])}<br><time datetime="{esc(s["date"])}">{format_date(s["date"])}</time></p>
-</li>"""
-            for s in by_date_desc(slides)
-        )
-        body = f'<ul class="slide-list">\n{cards}\n</ul>'
-    else:
-        body = "<p>まだスライドはありません</p>"
-    return f"""<!DOCTYPE html>
-<html lang="ja">
-<head>
-{HEAD_COMMON}
-<title>{esc(title)}</title>
-<meta name="description" content="{esc(SLIDES_DESCRIPTION)}">
-<link rel="canonical" href="{esc(url)}">
-{og_tags(SLIDES_TITLE, SLIDES_DESCRIPTION, url, f"{url}{OG_IMAGE_NAME}", "website")}
-</head>
-<body>
-
-<div class="layout">
-
-{render_nav(profile, link_avatar=True)}
-
-<main>
-
-<section id="slides">
-<h2>Slides</h2>
-{body}
-</section>
-
-{FOOTER}
-
-</main>
-
-</div>
-
-</body>
-</html>
-"""
+    cards = [
+        {
+            "href": f"{s['slug']}/",
+            "image": f"{s['slug']}/{THUMB_NAME}",
+            "title": s["title"],
+            "meta": f'{esc(s["event"])}<br><time datetime="{esc(s["date"])}">{format_date(s["date"])}</time>',
+            "new_tab": True,
+        }
+        for s in by_date_desc(slides)
+    ]
+    return render_list_page(profile, "slides", SLIDES_TITLE, SLIDES_DESCRIPTION, cards, "まだスライドはありません")
 
 
 def render_slide_detail(s: dict, thumb_size: tuple[int, int]) -> str:
@@ -366,19 +374,12 @@ def render_slide_detail(s: dict, thumb_size: tuple[int, int]) -> str:
     event = esc(s["event"])
     if s.get("event_url"):
         event = f'<a href="{esc(s["event_url"])}">{event}</a>'
-    return f"""<!DOCTYPE html>
-<html lang="ja">
-<head>
-{HEAD_COMMON}
-<title>{esc(page_title)}</title>
+    head = f"""<title>{esc(page_title)}</title>
 <meta name="description" content="{esc(description)}">
 <link rel="canonical" href="{esc(url)}">
 {og_tags(page_title, description, url, f"{url}{THUMB_NAME}", "article", image_size=thumb_size, image_alt=s["title"])}
-<script type="module" src="/slides/viewer.js"></script>
-</head>
-<body class="viewer-page">
-
-<main class="viewer" data-pdf="{PDF_NAME}" data-pdfjs-version="{PDFJS_VERSION}">
+<script type="module" src="/slides/viewer.js"></script>"""
+    body = f"""<main class="viewer" data-pdf="{PDF_NAME}" data-pdfjs-version="{PDFJS_VERSION}">
 <div class="viewer-stage">
 <img class="viewer-placeholder" src="{THUMB_NAME}" alt="{esc(s["title"])}">
 <canvas class="viewer-canvas" hidden></canvas>
@@ -397,52 +398,21 @@ def render_slide_detail(s: dict, thumb_size: tuple[int, int]) -> str:
 <button type="button" class="viewer-button viewer-fullscreen" aria-label="全画面表示" title="全画面表示">{ICON_ENTER_FULLSCREEN}{ICON_EXIT_FULLSCREEN}</button>
 </span>
 </div>
-</main>
-
-</body>
-</html>
-"""
+</main>"""
+    return render_document(head, body, body_class="viewer-page")
 
 
 def render_blog_list(profile: dict, posts: list[dict]) -> str:
-    url = f"{SITE_URL}/blog/"
-    items = "\n".join(
-        f'<li><time datetime="{esc(p["date"])}">{esc(p["date"])}</time><a href="/blog/{esc(p["slug"])}/">{esc(p["title"])}</a></li>'
+    cards = [
+        {
+            "href": f"{p['slug']}/",
+            "image": f"{p['slug']}/{OG_IMAGE_NAME}",
+            "title": p["title"],
+            "meta": f'<time datetime="{esc(p["date"])}">{format_date(p["date"])}</time>',
+        }
         for p in by_date_desc(posts)
-    )
-    return f"""<!DOCTYPE html>
-<html lang="ja">
-<head>
-{HEAD_COMMON}
-<title>ブログ | Yuma Satake</title>
-<meta name="description" content="{esc(BLOG_DESCRIPTION)}">
-<link rel="canonical" href="{esc(url)}">
-{og_tags(BLOG_TITLE, BLOG_DESCRIPTION, url, f"{url}{OG_IMAGE_NAME}", "website")}
-</head>
-<body>
-
-<div class="layout">
-
-{render_nav(profile, link_avatar=True)}
-
-<main>
-
-<section id="posts">
-<h2>ブログ</h2>
-<ul class="post-list">
-{items}
-</ul>
-</section>
-
-{FOOTER}
-
-</main>
-
-</div>
-
-</body>
-</html>
-"""
+    ]
+    return render_list_page(profile, "blog", BLOG_TITLE, BLOG_DESCRIPTION, cards, "まだ記事はありません")
 
 
 def render_blog_post(profile: dict, post: dict, body: str) -> str:
@@ -458,41 +428,19 @@ def render_blog_post(profile: dict, post: dict, body: str) -> str:
         "image": image,
         "author": {"@type": "Person", "name": profile["name"], "alternateName": profile["name_ja"], "url": f"{SITE_URL}/"},
     }
-    return f"""<!DOCTYPE html>
-<html lang="ja">
-<head>
-{HEAD_COMMON}
-<title>{esc(post["title"])} | Yuma Satake</title>
+    head = f"""<title>{esc(post["title"])} | Yuma Satake</title>
 <meta name="description" content="{esc(post["description"])}">
 <link rel="canonical" href="{esc(url)}">
 {og_tags(post["title"], post["description"], url, image, "article")}
 <meta property="article:published_time" content="{esc(post["date"])}">
-{json_ld(article)}
-</head>
-<body>
-
-<div class="layout">
-
-{render_nav(profile, link_avatar=True)}
-
-<main>
-
-<article class="post">
+{json_ld(article)}"""
+    main = f"""<article class="post">
 <h2>{esc(post["title"])}</h2>
 <p class="post-date"><time datetime="{esc(post["date"])}">{esc(post["date"])}</time></p>
 
 {body.strip()}
-</article>
-
-{FOOTER}
-
-</main>
-
-</div>
-
-</body>
-</html>
-"""
+</article>"""
+    return render_sidebar_page(profile, head, main)
 
 
 def copy_files(src: Path, dest: Path, exclude: set[str]) -> None:
