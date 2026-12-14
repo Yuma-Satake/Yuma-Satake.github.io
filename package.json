@@ -4,7 +4,7 @@
   "packageManager": "pnpm@12.6.0",
   "type": "module",
   "scripts": {
-    "og": "node scripts/generate-og.mjs"
+    "build": "python3 scripts/build.py"
   },
   "devDependencies": {
     "puppeteer": "^25.16.0"

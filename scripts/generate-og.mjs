@@ -7,14 +7,9 @@ import puppeteer from "puppeteer";
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE_PATH = path.join(ROOT_DIR, "scripts/og/template.html");
 const FONT_PATH = path.join(ROOT_DIR, "scripts/og/fonts/NotoSansJP.ttf");
-const AVATAR_PATH = path.join(ROOT_DIR, "profile.jpg");
-const BLOG_DIR = path.join(ROOT_DIR, "blog");
-
-const INDEX_FLAG = "--index";
+const OUTPUT_NAME = "ogp.png";
 
 const VIEWPORT = { width: 1200, height: 630 };
-
-const SLUG_PATTERN = /^[a-z0-9-]+$/;
 
 const HTML_ENTITIES = {
   "&amp;": "&",
@@ -53,13 +48,14 @@ const extractTitle = (articleHtml) => {
 /**
  * OGP画像を描画するためのHTMLを組み立てる
  * @param {string} template
+ * @param {string} avatarPath
  * @param {string[]} titleLines
  * @returns {string}
  */
-const buildHtml = (template, titleLines) =>
+const buildHtml = (template, avatarPath, titleLines) =>
   template
     .replace("{{FONT_URL}}", () => pathToFileURL(FONT_PATH).href)
-    .replace("{{AVATAR_URL}}", () => pathToFileURL(AVATAR_PATH).href)
+    .replace("{{AVATAR_URL}}", () => pathToFileURL(avatarPath).href)
     .replace("{{TITLE}}", () => titleLines.map(escapeHtml).join("<br>"));
 
 /**
@@ -101,28 +97,26 @@ const renderPng = async (html, outputPath) => {
 };
 
 /**
- * 記事のslugまたは一覧ページ(--index)からOGP画像を生成し、対象のディレクトリに保存する
- * 対象の後ろに行を渡すと、タイトルをその位置で改行して描画する
+ * ページのog:titleからOGP画像を生成し、ページと同じディレクトリに保存する
+ * 行を渡すと、タイトルをその位置で改行して描画する
  * @returns {Promise<void>}
  */
 const main = async () => {
-  const [target, ...lines] = process.argv.slice(2);
-  const isIndex = target === INDEX_FLAG;
-  if (!isIndex && (!target || !SLUG_PATTERN.test(target)))
-    throw new Error(`Usage: pnpm og <slug | ${INDEX_FLAG}> [line...]`);
+  const [pagePath, avatarPath, ...lines] = process.argv.slice(2);
+  if (!pagePath || !avatarPath)
+    throw new Error("Usage: node scripts/generate-og.mjs <page.html> <avatar> [line...]");
 
-  const pageDir = isIndex ? BLOG_DIR : path.join(BLOG_DIR, target);
-  const relativeDir = path.relative(ROOT_DIR, pageDir);
-  const pageHtml = await readFile(path.join(pageDir, "index.html"), "utf-8");
+  const pageHtml = await readFile(pagePath, "utf-8");
   const title = extractTitle(pageHtml);
-  if (!title) throw new Error(`og:title not found in ${relativeDir}/index.html`);
+  if (!title) throw new Error(`og:title not found in ${pagePath}`);
 
   const titleLines = lines.length > 0 ? lines : [title];
   if (titleLines.join("") !== title) throw new Error("Lines must join to the og:title");
 
   const template = await readFile(TEMPLATE_PATH, "utf-8");
-  await renderPng(buildHtml(template, titleLines), path.join(pageDir, "ogp.png"));
-  console.log(`generated: ${relativeDir}/ogp.png`);
+  const outputPath = path.join(path.dirname(pagePath), OUTPUT_NAME);
+  await renderPng(buildHtml(template, path.resolve(avatarPath), titleLines), outputPath);
+  console.log(`generated: ${outputPath}`);
 };
 
 try {
