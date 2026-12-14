@@ -315,7 +315,7 @@ def render_slide_list(profile: dict, slides: list[dict]) -> str:
     if slides:
         cards = "\n".join(
             f"""<li class="slide-card">
-<a href="{esc(s["slug"])}/">
+<a href="{esc(s["slug"])}/" target="_blank" rel="noopener">
 <img src="{esc(s["slug"])}/{THUMB_NAME}" alt="" loading="lazy" width="{THUMB_WIDTH}">
 <span class="slide-card-title">{esc(s["title"])}</span>
 </a>
@@ -359,14 +359,13 @@ def render_slide_list(profile: dict, slides: list[dict]) -> str:
 """
 
 
-def render_slide_detail(profile: dict, s: dict, thumb_size: tuple[int, int]) -> str:
+def render_slide_detail(s: dict, thumb_size: tuple[int, int]) -> str:
     url = f"{SITE_URL}/slides/{s['slug']}/"
     page_title = f"{s['title']} | Yuma Satake"
     description = s.get("description") or f"{s['event']}での登壇スライド"
     event = esc(s["event"])
     if s.get("event_url"):
         event = f'<a href="{esc(s["event_url"])}">{event}</a>'
-    description_html = f'<p class="slide-description">{esc(s["description"])}</p>' if s.get("description") else ""
     return f"""<!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -377,18 +376,9 @@ def render_slide_detail(profile: dict, s: dict, thumb_size: tuple[int, int]) -> 
 {og_tags(page_title, description, url, f"{url}{THUMB_NAME}", "article", image_size=thumb_size, image_alt=s["title"])}
 <script type="module" src="/slides/viewer.js"></script>
 </head>
-<body>
+<body class="viewer-page">
 
-<div class="layout">
-
-{render_nav(profile, link_avatar=True)}
-
-<main>
-
-<h2 class="slide-title">{esc(s["title"])}</h2>
-<p class="slide-meta">{event} / <time datetime="{esc(s["date"])}">{format_date(s["date"])}</time></p>
-
-<div class="viewer" data-pdf="{PDF_NAME}" data-pdfjs-version="{PDFJS_VERSION}">
+<main class="viewer" data-pdf="{PDF_NAME}" data-pdfjs-version="{PDFJS_VERSION}">
 <div class="viewer-stage">
 <img class="viewer-placeholder" src="{THUMB_NAME}" alt="{esc(s["title"])}">
 <canvas class="viewer-canvas" hidden></canvas>
@@ -398,20 +388,16 @@ def render_slide_detail(profile: dict, s: dict, thumb_size: tuple[int, int]) -> 
 <div class="viewer-progress"><div class="viewer-progress-bar"></div></div>
 <div class="viewer-toolbar">
 <span class="viewer-counter" aria-live="polite"></span>
+<div class="viewer-info">
+<h1 class="viewer-title">{esc(s["title"])}</h1>
+<span class="viewer-meta">{event} / <time datetime="{esc(s["date"])}">{format_date(s["date"])}</time></span>
+</div>
 <span class="viewer-actions">
 <a class="viewer-button" href="{PDF_NAME}" download aria-label="PDFをダウンロード" title="PDFをダウンロード">{ICON_DOWNLOAD}</a>
 <button type="button" class="viewer-button viewer-fullscreen" aria-label="全画面表示" title="全画面表示">{ICON_ENTER_FULLSCREEN}{ICON_EXIT_FULLSCREEN}</button>
 </span>
 </div>
-</div>
-
-{description_html}
-
-{FOOTER}
-
 </main>
-
-</div>
 
 </body>
 </html>
@@ -546,7 +532,7 @@ def build(content: Path, out: Path, skip_og: bool) -> None:
             dest = slides_dir / s["slug"]
             copy_files(pdf.parent, dest, exclude=set())
             make_thumbnail(dest / PDF_NAME, dest / THUMB_NAME)
-            (dest / "index.html").write_text(render_slide_detail(profile, s, png_size(dest / THUMB_NAME)), encoding="utf-8")
+            (dest / "index.html").write_text(render_slide_detail(s, png_size(dest / THUMB_NAME)), encoding="utf-8")
         (slides_dir / "index.html").write_text(render_slide_list(profile, slides), encoding="utf-8")
 
         blog_dir = staging / "blog"

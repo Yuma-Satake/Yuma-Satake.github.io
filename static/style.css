@@ -330,25 +330,6 @@ footer {
   line-height: 1.6;
 }
 
-.slide-title {
-  font-size: 1.5em;
-  line-height: 1.4;
-  border-bottom: none;
-  padding-bottom: 0;
-  margin: 0;
-}
-
-.slide-meta {
-  font-size: 0.9em;
-  color: #555555;
-  margin: 0.4em 0 1.2em;
-}
-
-.slide-description {
-  font-size: 0.9em;
-  margin-top: 1.5em;
-}
-
 .viewer {
   border: 1px solid #dddddd;
   border-radius: 4px;
@@ -502,4 +483,64 @@ footer {
 
 .viewer:fullscreen .viewer-actions .viewer-button:hover {
   background: rgba(255, 255, 255, 0.15);
+}
+
+.viewer-page {
+  margin: 0;
+  background: #1a1a1a;
+}
+
+.viewer-page .viewer {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  border: none;
+  border-radius: 0;
+  background: #1a1a1a;
+}
+
+.viewer-page .viewer-stage {
+  flex: 1;
+  aspect-ratio: auto;
+  min-height: 0;
+}
+
+.viewer-page .viewer-toolbar {
+  gap: 1em;
+  color: #ffffff;
+}
+
+.viewer-page .viewer-actions .viewer-button {
+  color: #ffffff;
+}
+
+.viewer-page .viewer-actions .viewer-button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.viewer-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.8em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.viewer-title {
+  margin: 0;
+  font-size: 1em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.viewer-meta {
+  flex-shrink: 0;
+  color: #aaaaaa;
+}
+
+.viewer-meta a {
+  color: inherit;
 }
