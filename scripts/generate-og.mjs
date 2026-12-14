@@ -49,13 +49,15 @@ const extractTitle = (articleHtml) => {
  * OGP画像を描画するためのHTMLを組み立てる
  * @param {string} template
  * @param {string} avatarPath
+ * @param {string} label
  * @param {string[]} titleLines
  * @returns {string}
  */
-const buildHtml = (template, avatarPath, titleLines) =>
+const buildHtml = (template, avatarPath, label, titleLines) =>
   template
     .replace("{{FONT_URL}}", () => pathToFileURL(FONT_PATH).href)
     .replace("{{AVATAR_URL}}", () => pathToFileURL(avatarPath).href)
+    .replace("{{LABEL}}", () => escapeHtml(label))
     .replace("{{TITLE}}", () => titleLines.map(escapeHtml).join("<br>"));
 
 /**
@@ -98,13 +100,13 @@ const renderPng = async (html, outputPath) => {
 
 /**
  * ページのog:titleからOGP画像を生成し、ページと同じディレクトリに保存する
- * 行を渡すと、タイトルをその位置で改行して描画する
+ * ラベルは画像下部に添える文字列で、行を渡すとタイトルをその位置で改行して描画する
  * @returns {Promise<void>}
  */
 const main = async () => {
-  const [pagePath, avatarPath, ...lines] = process.argv.slice(2);
-  if (!pagePath || !avatarPath)
-    throw new Error("Usage: node scripts/generate-og.mjs <page.html> <avatar> [line...]");
+  const [pagePath, avatarPath, label, ...lines] = process.argv.slice(2);
+  if (!pagePath || !avatarPath || !label)
+    throw new Error("Usage: node scripts/generate-og.mjs <page.html> <avatar> <label> [line...]");
 
   const pageHtml = await readFile(pagePath, "utf-8");
   const title = extractTitle(pageHtml);
@@ -115,7 +117,7 @@ const main = async () => {
 
   const template = await readFile(TEMPLATE_PATH, "utf-8");
   const outputPath = path.join(path.dirname(pagePath), OUTPUT_NAME);
-  await renderPng(buildHtml(template, path.resolve(avatarPath), titleLines), outputPath);
+  await renderPng(buildHtml(template, path.resolve(avatarPath), label, titleLines), outputPath);
   console.log(`generated: ${outputPath}`);
 };
 

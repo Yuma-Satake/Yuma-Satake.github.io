@@ -12,6 +12,7 @@ import html
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -30,8 +31,12 @@ OG_IMAGE_NAME = "ogp.png"
 POST_BODY_NAME = "body.html"
 PDFJS_VERSION = "6.5.438"
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+SITE_NAME = "Yuma Satake"
 BLOG_TITLE = "Yuma Satake Blog"
 BLOG_DESCRIPTION = "Yuma Satakeのブログ。日々のことを書き残しています"
+SLIDES_TITLE = "Yuma Satake Slides"
+SLIDES_DESCRIPTION = "Yuma Satake | 佐竹 友真 の登壇スライド一覧"
+OG_SIZE = (1200, 630)
 
 SVG_ATTRS = 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'
 ICON_DOWNLOAD = f'<svg {SVG_ATTRS}><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>'
@@ -113,24 +118,34 @@ def make_thumbnail(pdf: Path, out: Path) -> None:
         fail(f"サムネイルの生成に失敗しました: {result.stderr.strip()}")
 
 
-def generate_og_image(page: Path, avatar: Path, lines: list[str]) -> None:
-    result = subprocess.run(["node", str(OG_SCRIPT), str(page), str(avatar), *lines], capture_output=True, text=True)
+def png_size(path: Path) -> tuple[int, int]:
+    # PNGのIHDRチャンクは先頭16バイト目から幅・高さを持つ
+    return struct.unpack(">II", path.read_bytes()[16:24])
+
+
+def generate_og_image(page: Path, avatar: Path, label: str, lines: list[str]) -> None:
+    result = subprocess.run(["node", str(OG_SCRIPT), str(page), str(avatar), label, *lines], capture_output=True, text=True)
     if result.returncode != 0:
         fail(f"OGP画像の生成に失敗しました（{page}）: {result.stderr.strip()}")
 
 
-def og_tags(title: str, description: str, url: str, image: str, og_type: str, image_size: bool = False) -> str:
-    size = '\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">' if image_size else ""
+def og_tags(title: str, description: str, url: str, image: str, og_type: str, image_size: tuple[int, int] = OG_SIZE, image_alt: str | None = None) -> str:
+    alt = esc(image_alt or title)
     return f"""<meta property="og:type" content="{og_type}">
+<meta property="og:site_name" content="{SITE_NAME}">
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(description)}">
 <meta property="og:url" content="{esc(url)}">
-<meta property="og:image" content="{esc(image)}">{size}
+<meta property="og:image" content="{esc(image)}">
+<meta property="og:image:width" content="{image_size[0]}">
+<meta property="og:image:height" content="{image_size[1]}">
+<meta property="og:image:alt" content="{alt}">
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{esc(title)}">
 <meta name="twitter:description" content="{esc(description)}">
 <meta name="twitter:image" content="{esc(image)}">
+<meta name="twitter:image:alt" content="{alt}">
 <meta name="twitter:site" content="@yuma_satake22">"""
 
 
@@ -153,11 +168,11 @@ def render_nav(profile: dict, link_avatar: bool) -> str:
 <p class="tagline">{esc(profile["job_title"])}</p>
 <p class="nav-label">LINKS</p>
 <ul>
-<li class="nav-disabled" aria-disabled="true"><img class="icon" src="/icons/blog.svg" alt="">ブログ</li>
 {links}
 </ul>
 <p class="nav-label">CONTENTS</p>
 <ul>
+<li><a href="/blog/"><img class="icon" src="/icons/blog.svg" alt="">Blog</a></li>
 <li><a href="/slides/"><img class="icon" src="/icons/slides.svg" alt="">Slides</a></li>
 </ul>
 </nav>"""
@@ -240,7 +255,7 @@ def render_top(profile: dict) -> str:
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(f"{title} | {description}")}">
 <link rel="canonical" href="{esc(url)}">
-{og_tags(title, description, url, f"{SITE_URL}/{OG_IMAGE_NAME}", "profile", image_size=True)}
+{og_tags(title, description, url, f"{SITE_URL}/{OG_IMAGE_NAME}", "profile")}
 {json_ld(person)}
 </head>
 <body>
@@ -296,7 +311,6 @@ def render_top(profile: dict) -> str:
 
 def render_slide_list(slides: list[dict]) -> str:
     title = "Slides | Yuma Satake"
-    description = "Yuma Satake | 佐竹 友真 の登壇スライド一覧"
     url = f"{SITE_URL}/slides/"
     if slides:
         cards = "\n".join(
@@ -317,9 +331,9 @@ def render_slide_list(slides: list[dict]) -> str:
 <head>
 {HEAD_COMMON}
 <title>{esc(title)}</title>
-<meta name="description" content="{esc(description)}">
+<meta name="description" content="{esc(SLIDES_DESCRIPTION)}">
 <link rel="canonical" href="{esc(url)}">
-{og_tags(title, description, url, f"{SITE_URL}/{OG_IMAGE_NAME}", "website")}
+{og_tags(SLIDES_TITLE, SLIDES_DESCRIPTION, url, f"{url}{OG_IMAGE_NAME}", "website")}
 </head>
 <body>
 <div class="slides-page">
@@ -335,7 +349,7 @@ def render_slide_list(slides: list[dict]) -> str:
 """
 
 
-def render_slide_detail(s: dict) -> str:
+def render_slide_detail(s: dict, thumb_size: tuple[int, int]) -> str:
     url = f"{SITE_URL}/slides/{s['slug']}/"
     page_title = f"{s['title']} | Yuma Satake"
     description = s.get("description") or f"{s['event']}での登壇スライド"
@@ -350,7 +364,7 @@ def render_slide_detail(s: dict) -> str:
 <title>{esc(page_title)}</title>
 <meta name="description" content="{esc(description)}">
 <link rel="canonical" href="{esc(url)}">
-{og_tags(page_title, description, url, f"{url}{THUMB_NAME}", "article")}
+{og_tags(page_title, description, url, f"{url}{THUMB_NAME}", "article", image_size=thumb_size, image_alt=s["title"])}
 <script type="module" src="/slides/viewer.js"></script>
 </head>
 <body>
@@ -399,7 +413,7 @@ def render_blog_list(profile: dict, posts: list[dict]) -> str:
 <title>ブログ | Yuma Satake</title>
 <meta name="description" content="{esc(BLOG_DESCRIPTION)}">
 <link rel="canonical" href="{esc(url)}">
-{og_tags(BLOG_TITLE, BLOG_DESCRIPTION, url, f"{url}{OG_IMAGE_NAME}", "website", image_size=True)}
+{og_tags(BLOG_TITLE, BLOG_DESCRIPTION, url, f"{url}{OG_IMAGE_NAME}", "website")}
 </head>
 <body>
 
@@ -447,7 +461,7 @@ def render_blog_post(profile: dict, post: dict, body: str) -> str:
 <title>{esc(post["title"])} | Yuma Satake</title>
 <meta name="description" content="{esc(post["description"])}">
 <link rel="canonical" href="{esc(url)}">
-{og_tags(post["title"], post["description"], url, image, "article", image_size=True)}
+{og_tags(post["title"], post["description"], url, image, "article")}
 <meta property="article:published_time" content="{esc(post["date"])}">
 {json_ld(article)}
 </head>
@@ -514,7 +528,7 @@ def build(content: Path, out: Path, skip_og: bool) -> None:
             dest = slides_dir / s["slug"]
             copy_files(pdf.parent, dest, exclude=set())
             make_thumbnail(dest / PDF_NAME, dest / THUMB_NAME)
-            (dest / "index.html").write_text(render_slide_detail(s), encoding="utf-8")
+            (dest / "index.html").write_text(render_slide_detail(s, png_size(dest / THUMB_NAME)), encoding="utf-8")
         (slides_dir / "index.html").write_text(render_slide_list(slides), encoding="utf-8")
 
         blog_dir = staging / "blog"
@@ -530,9 +544,10 @@ def build(content: Path, out: Path, skip_og: bool) -> None:
             (dest / "index.html").write_text(render_blog_post(profile, post, body.read_text(encoding="utf-8")), encoding="utf-8")
 
         if not skip_og:
-            generate_og_image(blog_dir / "index.html", avatar, [])
+            generate_og_image(slides_dir / "index.html", avatar, SLIDES_TITLE, [])
+            generate_og_image(blog_dir / "index.html", avatar, BLOG_TITLE, [])
             for post in posts:
-                generate_og_image(blog_dir / post["slug"] / "index.html", avatar, post.get("og_title_lines", []))
+                generate_og_image(blog_dir / post["slug"] / "index.html", avatar, BLOG_TITLE, post.get("og_title_lines", []))
 
         if out.exists():
             shutil.rmtree(out)
@@ -548,7 +563,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="個人サイトのビルド")
     parser.add_argument("--content", required=True, help="コンテンツのディレクトリ")
     parser.add_argument("--out", default=str(ROOT / "_site"), help="出力先のディレクトリ")
-    parser.add_argument("--skip-og", action="store_true", help="ブログのOGP画像を生成しない（Node.jsが無い環境での表示確認用）")
+    parser.add_argument("--skip-og", action="store_true", help="OGP画像を生成しない（Node.jsが無い環境での表示確認用）")
     args = parser.parse_args()
     build(Path(args.content).expanduser().resolve(), Path(args.out).expanduser().resolve(), args.skip_og)
 

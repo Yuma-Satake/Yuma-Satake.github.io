@@ -37,7 +37,7 @@ blog/<slug>/body.html         # 記事の本文（HTML）。同じディレク�
 | --- | --- |
 | `static/` | そのまま配信するCSS・アイコン・スライドビューワー |
 | `scripts/build.py` | コンテンツと `static/` からサイトを `_site/` に組み立てる |
-| `scripts/generate-og.mjs` | ブログのOGP画像をpuppeteerで描画する（`build.py` から呼ばれる） |
+| `scripts/generate-og.mjs` | ブログ・スライド一覧のOGP画像をpuppeteerで描画する（`build.py` から呼ばれる）。スライドのページは1ページ目のサムネイルをOGP画像にする |
 | `scripts/fetch-content.sh` | コンテンツの成果物を取得して展開する |
 | `.github/workflows/deploy.yml` | 取得・ビルド・デプロイ |
 
@@ -51,5 +51,5 @@ python3 -m http.server -d _site
 ```
 
 - スライドのサムネイルには `pdftoppm`（poppler）を使い、無ければmacOSの `sips` を使う
-- Node.jsを使わずに表示だけ確認する場合は `--skip-og` でブログのOGP画像の生成を省く
+- Node.jsを使わずに表示だけ確認する場合は `--skip-og` でOGP画像の生成を省く
 - GitHub上の最新の成果物を使う場合は、`CONTENT_REPOSITORY=Yuma-Satake/coke CONTENT_ARTIFACT=site-content scripts/fetch-content.sh content` で `content/` に展開してから `--content content` を渡す

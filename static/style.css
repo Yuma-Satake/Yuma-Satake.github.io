@@ -72,15 +72,6 @@ nav a:hover {
   text-decoration: underline;
 }
 
-.nav-disabled {
-  color: #888888;
-  cursor: not-allowed;
-}
-
-.nav-disabled .icon {
-  opacity: 0.4;
-}
-
 section {
   margin-bottom: 2em;
 }
@@ -220,7 +211,10 @@ footer {
 }
 
 .post img {
+  display: block;
   max-width: 100%;
+  max-height: 640px;
+  width: auto;
   height: auto;
 }
 
@@ -231,6 +225,44 @@ footer {
 .post figcaption {
   font-size: 0.8em;
   color: #555555;
+}
+
+.post h3 {
+  font-size: 1.1em;
+  margin: 2em 0 0.6em;
+}
+
+.post h4 {
+  font-size: 1em;
+  margin: 1.5em 0 0.4em;
+}
+
+.post ul,
+.post ol {
+  font-size: 0.9em;
+  padding-left: 1.5em;
+}
+
+.post li p {
+  font-size: 1em;
+  margin: 0.2em 0;
+}
+
+.post blockquote {
+  margin: 1em 0;
+  padding: 0.2em 1em;
+  border-left: 3px solid #cccccc;
+  color: #555555;
+}
+
+.post blockquote p {
+  margin: 0.4em 0;
+}
+
+.post hr {
+  border: none;
+  border-top: 1px solid #cccccc;
+  margin: 2.5em 0;
 }
 
 @media (max-width: 820px) {
