@@ -309,7 +309,7 @@ def render_top(profile: dict) -> str:
 """
 
 
-def render_slide_list(slides: list[dict]) -> str:
+def render_slide_list(profile: dict, slides: list[dict]) -> str:
     title = "Slides | Yuma Satake"
     url = f"{SITE_URL}/slides/"
     if slides:
@@ -336,20 +336,30 @@ def render_slide_list(slides: list[dict]) -> str:
 {og_tags(SLIDES_TITLE, SLIDES_DESCRIPTION, url, f"{url}{OG_IMAGE_NAME}", "website")}
 </head>
 <body>
-<div class="slides-page">
-<header class="slides-header"><a href="/">&larr; Yuma Satake</a></header>
+
+<div class="layout">
+
+{render_nav(profile, link_avatar=True)}
+
 <main>
+
+<section id="slides">
 <h2>Slides</h2>
 {body}
-</main>
+</section>
+
 {FOOTER}
+
+</main>
+
 </div>
+
 </body>
 </html>
 """
 
 
-def render_slide_detail(s: dict, thumb_size: tuple[int, int]) -> str:
+def render_slide_detail(profile: dict, s: dict, thumb_size: tuple[int, int]) -> str:
     url = f"{SITE_URL}/slides/{s['slug']}/"
     page_title = f"{s['title']} | Yuma Satake"
     description = s.get("description") or f"{s['event']}での登壇スライド"
@@ -368,9 +378,13 @@ def render_slide_detail(s: dict, thumb_size: tuple[int, int]) -> str:
 <script type="module" src="/slides/viewer.js"></script>
 </head>
 <body>
-<div class="slides-page">
-<header class="slides-header"><a href="/slides/">&larr; Slides</a></header>
+
+<div class="layout">
+
+{render_nav(profile, link_avatar=True)}
+
 <main>
+
 <h2 class="slide-title">{esc(s["title"])}</h2>
 <p class="slide-meta">{event} / <time datetime="{esc(s["date"])}">{format_date(s["date"])}</time></p>
 
@@ -392,9 +406,13 @@ def render_slide_detail(s: dict, thumb_size: tuple[int, int]) -> str:
 </div>
 
 {description_html}
-</main>
+
 {FOOTER}
+
+</main>
+
 </div>
+
 </body>
 </html>
 """
@@ -528,8 +546,8 @@ def build(content: Path, out: Path, skip_og: bool) -> None:
             dest = slides_dir / s["slug"]
             copy_files(pdf.parent, dest, exclude=set())
             make_thumbnail(dest / PDF_NAME, dest / THUMB_NAME)
-            (dest / "index.html").write_text(render_slide_detail(s, png_size(dest / THUMB_NAME)), encoding="utf-8")
-        (slides_dir / "index.html").write_text(render_slide_list(slides), encoding="utf-8")
+            (dest / "index.html").write_text(render_slide_detail(profile, s, png_size(dest / THUMB_NAME)), encoding="utf-8")
+        (slides_dir / "index.html").write_text(render_slide_list(profile, slides), encoding="utf-8")
 
         blog_dir = staging / "blog"
         blog_dir.mkdir(exist_ok=True)
