@@ -507,8 +507,28 @@ footer {
 }
 
 .viewer-page .viewer-toolbar {
-  gap: 1em;
+  gap: 1.2em;
+  padding: 0.8em 1em 0.8em 1.4em;
+  font-size: 1em;
   color: #ffffff;
+}
+
+.viewer-page .viewer-progress {
+  height: 4px;
+}
+
+.viewer-page .viewer-actions {
+  gap: 0.5em;
+}
+
+.viewer-page .viewer-actions .viewer-button {
+  width: 2.4em;
+  height: 2.4em;
+}
+
+.viewer-page .viewer-button svg {
+  width: 1.5em;
+  height: 1.5em;
 }
 
 .viewer-page .viewer-actions .viewer-button {
